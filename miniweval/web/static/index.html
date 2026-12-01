@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>miniweval demo</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #5d6677; --line: #e1e4ea;
+  --soft: #f0f2f5; --accent: #3b5bdb; --accent-ink: #ffffff; --code-bg: #f7f8fa;
+  --c-interp: #8a94a6; --c-weval: #e8a33d; --c-regs: #1f9d74; --c-direct: #3b6fd8;
+  --back: #2f6fe0; --ok: #1f9d74; --bad: #d64545;
+  --hl-op: #8a3ffc; --hl-val: #1e6fb8; --hl-num: #b8590f; --hl-lbl: #0f7d5c; --hl-com: #8a94a6;
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1218; --panel: #171b23; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2a303c;
+    --soft: #1f2430; --accent: #7c95f5; --accent-ink: #0f1218; --code-bg: #12161d;
+    --c-interp: #8b95a8; --c-weval: #f0b45a; --c-regs: #3cc79a; --c-direct: #6f9bf0;
+    --back: #6f9bf0; --ok: #3cc79a; --bad: #f07171;
+    --hl-op: #c09cff; --hl-val: #79b8ff; --hl-num: #f0a35a; --hl-lbl: #5fd3a6; --hl-com: #7d8799;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1218; --panel: #171b23; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2a303c;
+  --soft: #1f2430; --accent: #7c95f5; --accent-ink: #0f1218; --code-bg: #12161d;
+  --c-interp: #8b95a8; --c-weval: #f0b45a; --c-regs: #3cc79a; --c-direct: #6f9bf0;
+  --back: #6f9bf0; --ok: #3cc79a; --bad: #f07171;
+  --hl-op: #c09cff; --hl-val: #79b8ff; --hl-num: #f0a35a; --hl-lbl: #5fd3a6; --hl-com: #7d8799;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+code, pre, textarea, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+a { color: var(--accent); }
+header { background: var(--panel); border-bottom: 1px solid var(--line); }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 0 20px; }
+.top { display: flex; align-items: center; gap: 24px; padding: 14px 0 10px; flex-wrap: wrap; }
+.brand h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+.brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.equation { margin-left: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--muted); }
+.equation b { color: var(--ink); font-weight: 600; }
+nav.tabs { display: flex; gap: 4px; }
+nav.tabs button, .subtabs button, .seg button {
+  font: inherit; border: 0; background: none; color: var(--muted); cursor: pointer; }
+nav.tabs button { padding: 8px 14px; border-bottom: 2px solid transparent; font-weight: 500; }
+nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+main { padding: 18px 0 40px; }
+.grid { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .grid { grid-template-columns: 1fr; } .equation { margin-left: 0; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.panel > h2, .card-h { margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--muted); }
+.pad { padding: 14px 16px; }
+.editor { position: sticky; top: 12px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+label.small { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+select, input[type=text] { font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { padding: 6px 10px; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.btn { font: inherit; font-weight: 600; border: 0; border-radius: 7px; padding: 8px 14px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: var(--soft); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+.btn:disabled { opacity: .6; cursor: progress; }
+textarea#source { width: 100%; height: 420px; resize: vertical; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--code-bg); color: var(--ink); padding: 10px 12px; font-size: 12.5px; line-height: 1.5;
+  tab-size: 4; white-space: pre; }
+.error { display: none; margin-top: 10px; padding: 8px 10px; border-radius: 7px; font-size: 13px;
+  background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); }
+.hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.stack > * + * { margin-top: 14px; }
+.pipeline { display: flex; gap: 0; align-items: stretch; overflow-x: auto; padding: 12px; }
+.step { flex: 1 1 0; min-width: 118px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--soft); cursor: pointer; text-align: left; font: inherit; color: var(--ink); }
+.step:hover { border-color: var(--accent); }
+.step .n { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.step .t { font-weight: 600; font-size: 13px; }
+.step .v { font-size: 12px; color: var(--muted); }
+.step.key { background: color-mix(in srgb, var(--c-regs) 12%, var(--panel)); border-color: color-mix(in srgb, var(--c-regs) 45%, transparent); }
+.arrow { display: flex; align-items: center; color: var(--muted); padding: 0 4px; font-size: 16px; }
+.bars { padding: 4px 16px 14px; }
+.bar-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 210px; gap: 10px; align-items: center; padding: 5px 0; }
+.bar-name { font-weight: 600; font-size: 13px; }
+.bar-name small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.bar-track { height: 22px; background: var(--soft); border-radius: 5px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 5px; min-width: 2px; transition: width .5s ease; }
+.bar-val { font-variant-numeric: tabular-nums; font-size: 13px; }
+.bar-val b { font-size: 14px; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+.chip { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.chip b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.chip span { font-size: 11.5px; color: var(--muted); }
+.subtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 10px; overflow-x: auto; }
+.subtabs button { padding: 9px 11px; white-space: nowrap; border-bottom: 2px solid transparent; font-size: 13px; }
+.subtabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+.view-note { padding: 8px 16px 0; color: var(--muted); font-size: 12.5px; }
+pre.code { margin: 0; padding: 12px 16px; overflow: auto; max-height: 560px; font-size: 12.5px; line-height: 1.55;
+  background: var(--code-bg); border-radius: 0 0 10px 10px; }
+.hl-op { color: var(--hl-op); } .hl-val { color: var(--hl-val); } .hl-num { color: var(--hl-num); }
+.hl-lbl { color: var(--hl-lbl); font-weight: 600; } .hl-com { color: var(--hl-com); }
+.cfg-box { position: relative; height: 560px; background: var(--code-bg); border-radius: 0 0 10px 10px; overflow: hidden; }
+.cfg-box svg { width: 100%; height: 100%; cursor: grab; display: block; }
+.cfg-box svg:active { cursor: grabbing; }
+.cfg-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+.cfg-tools button { font: inherit; font-size: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); cursor: pointer; }
+.cfg-legend { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+.node rect { fill: var(--panel); stroke: var(--line); }
+.node.entry rect { stroke: var(--accent); stroke-width: 1.5; }
+.node text { font-family: ui-monospace, Menlo, monospace; font-size: 11px; fill: var(--ink); }
+.node text.h { font-weight: 700; fill: var(--hl-lbl); }
+.node text.t { fill: var(--hl-op); }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: .8; }
+.edge.back { stroke: var(--back); stroke-width: 1.8; opacity: 1; }
+.elabel { font-size: 10px; fill: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.t th, table.t td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.t th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--soft); }
+table.t th:first-child, table.t td:first-child { text-align: left; }
+.tscroll { overflow-x: auto; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.kpi { padding: 14px 16px; }
+.kpi b { font-size: 26px; display: block; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 12.5px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); padding: 0 16px 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.chart svg text { fill: var(--muted); font-size: 11px; }
+.chart .grid line { stroke: var(--line); }
+.prose { max-width: 900px; }
+.prose h2 { font-size: 18px; margin: 26px 0 8px; }
+.prose h2:first-child { margin-top: 0; }
+.prose p { margin: 8px 0; }
+.prose pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; overflow: auto; font-size: 12.5px; }
+.prose table.t td, .prose table.t th { white-space: normal; text-align: left; }
+.hidden { display: none !important; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.theme-btn { font: inherit; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 7px; padding: 4px 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <h1>miniweval</h1>
+        <p>Deriving a compiler from an interpreter by partial evaluation: a re-implementation of
+          <i>weval</i> (Fallin &amp; Bernstein, PLDI 2025)</p>
+      </div>
+      <div class="equation"><b>compiled</b> = specialise(<b>interpreter</b>, bytecode) &nbsp;·&nbsp;
+        compiled(input) == interpreter(bytecode, input)</div>
+      <button class="theme-btn" id="theme" title="Toggle light/dark">◐</button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="demo" class="on">Live demo</button>
+      <button data-tab="bench">Benchmarks</button>
+      <button data-tab="how">How it works</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ======================= DEMO ======================= -->
+  <section id="tab-demo">
+    <div class="grid">
+      <aside class="panel editor pad">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+          <h2 class="card-h">Guest program (MinC)</h2>
+          <select id="example" aria-label="Example program"></select>
+        </div>
+        <textarea id="source" spellcheck="false" aria-label="Guest program source"></textarea>
+        <div class="row" style="margin-top: 10px; align-items: flex-end">
+          <div>
+            <label class="small">Machine</label>
+            <div class="seg" id="vm">
+              <button data-vm="reg" class="on">RegVM</button><button data-vm="stack">StackVM</button>
+            </div>
+          </div>
+          <div style="flex: 1">
+            <label class="small" for="args">Inputs</label>
+            <input type="text" id="args" style="width: 100%" placeholder="e.g. 100">
+          </div>
+          <button class="btn" id="run">Compile &amp; run</button>
+        </div>
+        <div class="error" id="error"></div>
+        <div class="hint">Ctrl/⌘ + Enter runs. Guest programs: up to two integer inputs, <code>var</code>,
+          <code>while</code>, <code>if/else</code>, <code>break</code>, <code>continue</code>, <code>print</code>,
+          <code>return</code> and the operators <code>+ - * / % &lt; &lt;= &gt; &gt;= == != &amp;&amp; || !</code>.</div>
+      </aside>
+
+      <div class="stack" id="results">
+        <div class="panel">
+          <div class="pipeline" id="pipeline"></div>
+        </div>
+
+        <div class="panel">
+          <div class="pad" style="padding-bottom: 6px">
+            <div class="row" style="justify-content: space-between">
+              <h2 class="card-h">Executed instructions (cost model: 1 per instruction and terminator)</h2>
+              <span class="hint" id="agree" style="margin: 0"></span>
+            </div>
+          </div>
+          <div class="bars" id="bars"></div>
+          <div class="chips" id="chips"></div>
+        </div>
+
+        <div class="panel">
+          <div class="subtabs" id="views">
+            <button data-view="bytecode" class="on">Bytecode</button>
+            <button data-view="interp">Interpreter CFG</button>
+            <button data-view="raw">Specialised (raw)</button>
+            <button data-view="clean">Residual CFG</button>
+            <button data-view="ir">Residual IR</button>
+            <button data-view="python">Compiled Python</button>
+            <button data-view="direct">Direct compiler</button>
+          </div>
+          <div class="view-note" id="view-note"></div>
+          <div id="view"></div>
+        </div>
+
+        <div class="panel">
+          <div class="pad">
+            <div class="row" style="justify-content: space-between">
+              <h2 class="card-h">Is the context only a hint? (registers in memory)</h2>
+              <button class="btn ghost" id="ablate">Run context ablation</button>
+            </div>
+            <p class="hint" style="margin-top: 6px">Re-specialises the interpreter with weaker
+              <code>update_context</code> annotations. The results must stay correct; only the speed-up may be lost.</p>
+            <div id="ablation"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= BENCH ======================= -->
+  <section id="tab-bench" class="hidden">
+    <div class="stack">
+      <div class="row" style="justify-content: space-between">
+        <div class="hint" id="bench-src" style="margin: 0"></div>
+        <button class="btn ghost" id="bench-refresh">Re-run quick benchmark</button>
+      </div>
+      <div class="cards" id="kpis"></div>
+      <div class="panel">
+        <div class="pad" style="padding-bottom: 4px">
+          <div class="row" style="justify-content: space-between">
+            <h2 class="card-h">Executed instructions per benchmark (log scale)</h2>
+            <div class="seg" id="bench-vm"><button data-vm="reg" class="on">RegVM</button><button data-vm="stack">StackVM</button></div>
+          </div>
+        </div>
+        <div class="legend" id="bench-legend"></div>
+        <div class="chart" id="bench-chart" style="padding: 0 8px 10px"></div>
+      </div>
+      <div class="panel"><div class="pad"><h2 class="card-h">Dynamic instruction counts</h2></div><div class="tscroll" id="t-counts"></div></div>
+      <div class="panel"><div class="pad"><h2 class="card-h">Work done by the specialiser (weval+regs, RegVM)</h2></div><div class="tscroll" id="t-spec"></div></div>
+      <div class="panel"><div class="pad"><h2 class="card-h">Wall-clock time (Python back end, best of 3)</h2></div><div class="tscroll" id="t-time"></div></div>
+      <div class="panel"><div class="pad"><h2 class="card-h">Context ablation (RegVM, registers in memory)</h2></div><div class="tscroll" id="t-ablation"></div></div>
+      <div class="panel"><div class="pad"><h2 class="card-h">Differential test on random programs</h2></div><div class="tscroll" id="t-fuzz"></div></div>
+    </div>
+  </section>
+
+  <!-- ======================= HOW ======================= -->
+  <section id="tab-how" class="hidden">
+    <div class="panel pad prose">
+      <h2>1. The first Futamura projection</h2>
+      <p>A <b>partial evaluator</b> takes a program and the part of its input that is already known, and
+        returns a <i>residual program</i> in which everything that depended only on the known input has
+        been computed. If the program is an <b>interpreter</b> and the known input is the <b>bytecode</b>,
+        the residual program is a compiled version of that bytecode (Futamura, 1971):</p>
+      <pre>residual        =  specialise(interpreter, bytecode)
+residual(input) == interpreter(bytecode, input)      for every input</pre>
+      <p>So the compiler never has to be written: it is <i>derived</i> from the interpreter, which stays the
+        single source of truth for the language.</p>
+
+      <h2>2. Why plain constant propagation is not enough</h2>
+      <p>The bytecode is constant, so one would expect constant propagation to fold the opcode fetch
+        <code>op = code[pc]</code> and the <code>switch</code>. It does not: the program counter is a different
+        constant on every path into the loop header, the analysis meets them to <i>unknown</i>, and the whole
+        interpreter body stays generic.</p>
+
+      <h2>3. Context specialisation</h2>
+      <p>weval makes the analysis <b>context sensitive</b>. The interpreter calls
+        <code>update_context(pc)</code> before each back edge; the unit of work becomes the pair
+        <b>(context, block)</b>. Every bytecode position gets its own copy of the handler it needs, with the
+        opcode, the operand and the next pc as constants, so the switch folds to a jump. When the guest
+        jumps backwards the pair already exists, so guest loops become real loops in the output.</p>
+      <pre>states[(root, entry)] = abstract values of the arguments
+worklist = [(root, entry)]
+while worklist:                                 # pass 1: analysis
+    (ctx, B) = pop;  env = states[(ctx, B)]
+    for each instruction: fold constants, fold loads from constant memory,
+                          update ctx at update_context(v), track read_reg / write_reg
+    for each taken successor T:  meet the outgoing state into states[(ctx, T)]
+for each reachable (ctx, B): emit one residual block   # pass 2: emission</pre>
+      <p>The context is only a <b>hint</b>: a missing or wrong context never changes the result; in the worst
+        case the output is the original interpreter (see the ablation on the demo tab).</p>
+
+      <h2>4. Virtualised registers</h2>
+      <p>Dispatch is not the only cost: the machine state lives in memory. <code>read_reg(i)</code> /
+        <code>write_reg(i, v)</code> with a constant index (guaranteed by the context) are tracked as SSA
+        values and emit nothing; at merges they become block parameters. The stack machine's operand stack is
+        addressed as registers <code>STACK + sp</code>, and <code>sp</code> is a constant in every context, so it
+        is lifted into SSA values the same way. Once state is virtualised, the register machine and the stack
+        machine produce the same code.</p>
+
+      <h2>5. Clean-up and cost model</h2>
+      <p>The residual code is cleaned by standard passes: unreachable-block removal, constant and branch
+        folding, trivial block-parameter removal (the trivial-phi rule), dead-code elimination, jump threading,
+        block merging and a branch peephole. Cost model: every executed instruction and terminator costs 1;
+        constants and context intrinsics cost 0. The count is deterministic.</p>
+
+      <h2>6. Where things are in the code</h2>
+      <table class="t">
+        <tr><th>Module</th><th>Role</th></tr>
+        <tr><td><code>minc.py</code></td><td>Lexer and recursive-descent parser for MinC (precedence climbing)</td></tr>
+        <tr><td><code>lower.py</code></td><td>Syntax tree to block-local SSA IR; every variable is a block parameter</td></tr>
+        <tr><td><code>ir.py</code></td><td>Values, instructions, blocks with parameters, printer, verifier, Graphviz/JSON export</td></tr>
+        <tr><td><code>irvm.py</code></td><td>Reference executor with the instruction counter</td></tr>
+        <tr><td><code>opt.py</code></td><td>Clean-up passes</td></tr>
+        <tr><td><code>weval.py</code></td><td>The partial evaluator: lattice, (context, block) worklist, emission, virtual registers</td></tr>
+        <tr><td><code>guest.py</code></td><td>Bytecode compilers for both machines, disassembler, reference evaluator</td></tr>
+        <tr><td><code>pybackend.py</code></td><td>IR to Python (block-dispatch loop)</td></tr>
+        <tr><td><code>interps/*.mc</code></td><td>The two interpreters, written in MinC, 20 opcodes each</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const fmt = n => (n == null ? "–" : Number(n).toLocaleString("en-US"));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const MODES = [
+  { key: "interp", label: "interp", sub: "interpreter runs bytecode", color: "var(--c-interp)" },
+  { key: "weval", label: "weval", sub: "specialised, regs in memory", color: "var(--c-weval)" },
+  { key: "weval+regs", label: "weval+regs", sub: "+ virtualised registers", color: "var(--c-regs)" },
+  { key: "direct", label: "direct", sub: "hand-written compiler", color: "var(--c-direct)" },
+];
+const state = { vm: "reg", view: "bytecode", data: null, examples: [], benchVm: "reg", bench: null };
+
+// ---------- theme ----------
+(function () {
+  let t = null;
+  try { t = localStorage.getItem("mw-theme"); } catch (e) {}
+  if (t) document.documentElement.setAttribute("data-theme", t);
+  $("#theme").onclick = () => {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark" ||
+      (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+    const nt = dark ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", nt);
+    try { localStorage.setItem("mw-theme", nt); } catch (e) {}
+  };
+})();
+
+// ---------- tabs ----------
+$$("#tabs button").forEach(b => b.onclick = () => {
+  $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  ["demo", "bench", "how"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  if (b.dataset.tab === "bench") loadBench(false);
+});
+
+async function api(path, body) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+// ---------- IR highlighting ----------
+function highlightIR(text) {
+  return text.split("\n").map(line => {
+    let com = "";
+    const ci = line.indexOf(";");
+    if (ci >= 0) { com = line.slice(ci); line = line.slice(0, ci); }
+    let h = esc(line)
+      .replace(/(%[A-Za-z_]+[0-9_]*\d)/g, '<span class="hl-val">$1</span>')
+      .replace(/^(b\d+)(\()/, '<span class="hl-lbl">$1</span>$2')
+      .replace(/\b(b\d+)(\()/g, '<span class="hl-lbl">$1</span>$2')
+      .replace(/(=\s*|^\s+)(const|add|sub|mul|div|mod|lt|le|gt|ge|eq|ne|and|or|neg|not|load|store|print|read_reg|write_reg|update_context|br_if|br|switch|ret)\b/g,
+        '$1<span class="hl-op">$2</span>')
+      .replace(/\bconst<\/span> (-?\d+)/g, 'const</span> <span class="hl-num">$1</span>')
+      .replace(/^(func)\b/, '<span class="hl-op">$1</span>');
+    return h + (com ? '<span class="hl-com">' + esc(com) + "</span>" : "");
+  }).join("\n");
+}
+function highlightBytecode(text) {
+  return text.split("\n").map(line => {
+    const ci = line.indexOf(";");
+    let body = ci >= 0 ? line.slice(0, ci) : line, com = ci >= 0 ? line.slice(ci) : "";
+    body = esc(body).replace(/^(\s*\d+)(\s+)([A-Z]+)/, '<span class="hl-com">$1</span>$2<span class="hl-op">$3</span>')
+      .replace(/(\s)(-?\d+)\s*$/, '$1<span class="hl-num">$2</span>');
+    return body + (com ? '<span class="hl-com">' + esc(com) + "</span>" : "");
+  }).join("\n");
+}
+function highlightPy(text) {
+  return esc(text)
+    .replace(/\b(def|while|True|if|elif|else|return|int)\b/g, '<span class="hl-op">$1</span>')
+    .replace(/\b(v\d+)\b/g, '<span class="hl-val">$1</span>')
+    .replace(/\b(_b|_out)\b/g, '<span class="hl-lbl">$1</span>');
+}
+
+// ---------- CFG layout & drawing ----------
+function renderCFG(host, cfg, note) {
+  host.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = "cfg-box";
+  host.appendChild(box);
+  const CW = 6.62, LH = 13.5, PX = 8, PY = 6, VGAP = 46, HGAP = 22;
+  const nodes = cfg.blocks.map((b, i) => {
+    const maxLen = Math.max(...b.lines.map(l => l.length));
+    return { id: b.id, i, lines: b.lines, w: Math.min(maxLen, 90) * CW + 2 * PX, h: b.lines.length * LH + 2 * PY, layer: 0 };
+  });
+  const byId = {}; nodes.forEach(n => byId[n.id] = n);
+  const fwd = cfg.edges.filter(e => !e.back);
+  // longest-path layering on the forward (acyclic) edges
+  const indeg = {}; nodes.forEach(n => indeg[n.id] = 0);
+  fwd.forEach(e => indeg[e.to]++);
+  const out = {}; nodes.forEach(n => out[n.id] = []);
+  fwd.forEach(e => out[e.from].push(e.to));
+  const queue = nodes.filter(n => indeg[n.id] === 0).map(n => n.id);
+  while (queue.length) {
+    const id = queue.shift();
+    for (const t of out[id]) {
+      byId[t].layer = Math.max(byId[t].layer, byId[id].layer + 1);
+      if (--indeg[t] === 0) queue.push(t);
+    }
+  }
+  const layers = [];
+  nodes.forEach(n => (layers[n.layer] = layers[n.layer] || []).push(n));
+  for (let l = 0; l < layers.length; l++) if (!layers[l]) layers[l] = [];
+  // barycenter ordering sweeps
+  const preds = {}, succs = {};
+  nodes.forEach(n => { preds[n.id] = []; succs[n.id] = []; });
+  fwd.forEach(e => { preds[e.to].push(e.from); succs[e.from].push(e.to); });
+  const pos = {};
+  const setPos = () => layers.forEach(L => L.forEach((n, k) => pos[n.id] = k));
+  setPos();
+  for (let it = 0; it < 6; it++) {
+    const down = it % 2 === 0;
+    const range = down ? layers.map((_, i) => i).slice(1) : layers.map((_, i) => i).reverse().slice(1);
+    for (const l of range) {
+      const L = layers[l];
+      L.forEach(n => {
+        const nb = down ? preds[n.id] : succs[n.id];
+        n.bc = nb.length ? nb.reduce((s, x) => s + pos[x], 0) / nb.length : pos[n.id];
+      });
+      L.sort((a, b) => a.bc - b.bc || a.i - b.i);
+      L.forEach((n, k) => pos[n.id] = k);
+    }
+  }
+  // coordinates
+  let y = 0;
+  const widths = layers.map(L => L.reduce((s, n) => s + n.w, 0) + HGAP * Math.max(0, L.length - 1));
+  const maxW = Math.max(...widths, 10);
+  layers.forEach((L, l) => {
+    let x = (maxW - widths[l]) / 2;
+    const h = Math.max(...L.map(n => n.h), 0);
+    L.forEach(n => { n.x = x; n.y = y; x += n.w + HGAP; });
+    y += h + VGAP;
+  });
+  // compact: pull single-child chains toward their parent's centre when there is room
+  layers.forEach((L, l) => {
+    if (l === 0) return;
+    L.forEach((n, k) => {
+      const p = preds[n.id];
+      if (!p.length) return;
+      const want = p.reduce((s, id) => s + byId[id].x + byId[id].w / 2, 0) / p.length - n.w / 2;
+      const lo = k > 0 ? L[k - 1].x + L[k - 1].w + HGAP : -Infinity;
+      const hi = k < L.length - 1 ? L[k + 1].x - HGAP - n.w : Infinity;
+      n.x = Math.max(lo, Math.min(hi, want));
+    });
+  });
+  const minX = Math.min(...nodes.map(n => n.x)), maxX = Math.max(...nodes.map(n => n.x + n.w));
+  const W = maxX - minX + 140, H = y;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  const g = document.createElementNS(NS, "g");
+  svg.appendChild(g);
+  const defs = document.createElementNS(NS, "defs");
+  defs.innerHTML = '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>' +
+    '<marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--back)"/></marker>';
+  svg.appendChild(defs);
+  const off = -minX + 20;
+  const mk = (tag, attrs, parent) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); (parent || g).appendChild(el); return el; };
+  // edges
+  const outCount = {};
+  cfg.edges.forEach(e => {
+    const a = byId[e.from], b = byId[e.to];
+    let d;
+    if (e.back) {
+      const k = (outCount[e.from + ">back"] = (outCount[e.from + ">back"] || 0) + 1);
+      const sx = a.x + a.w + off, sy = a.y + a.h / 2, tx = b.x + b.w + off, ty = b.y + Math.min(b.h / 2, 20);
+      const bulge = 40 + Math.abs(sy - ty) * 0.12 + k * 10;
+      d = `M${sx},${sy} C${Math.max(sx, tx) + bulge},${sy} ${Math.max(sx, tx) + bulge},${ty} ${tx + 2},${ty}`;
+    } else {
+      const sibs = cfg.edges.filter(x => x.from === e.from && !x.back);
+      const idx = sibs.indexOf(e), n = sibs.length;
+      const sx = a.x + off + a.w * (idx + 1) / (n + 1), sy = a.y + a.h;
+      const tx = b.x + off + b.w / 2, ty = b.y - 2;
+      const dy = Math.max(24, (ty - sy) / 2);
+      d = `M${sx},${sy} C${sx},${sy + dy} ${tx},${ty - dy} ${tx},${ty}`;
+      if (e.label && n <= 4) mk("text", { x: sx + 4, y: sy + 12, class: "elabel" }).textContent = e.label;
+    }
+    mk("path", { d, class: "edge" + (e.back ? " back" : ""), "marker-end": e.back ? "url(#ahb)" : "url(#ah)" });
+  });
+  // nodes
+  nodes.forEach((n, i) => {
+    const ng = mk("g", { class: "node" + (i === 0 ? " entry" : ""), transform: `translate(${n.x + off},${n.y})` });
+    mk("rect", { width: n.w, height: n.h, rx: 5 }, ng);
+    n.lines.forEach((l, k) => {
+      const cls = k === 0 ? "h" : (k === n.lines.length - 1 ? "t" : "");
+      const t = mk("text", { x: PX, y: PY + LH * (k + 0.78), class: cls }, ng);
+      t.textContent = l.length > 90 ? l.slice(0, 89) + "…" : l;
+    });
+  });
+  // pan & zoom
+  let vb = { x: 0, y: -20, w: W, h: H + 20 };
+  const apply = () => svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const fit = () => {
+    const r = box.getBoundingClientRect(), ar = r.width / Math.max(1, r.height);
+    let w = W + 40, h = H + 40;
+    if (w / h < ar) w = h * ar; else h = w / ar;
+    vb = { x: (W - w) / 2, y: -20 - (h - H - 40) / 2, w, h };
+    apply();
+  };
+  const zoom = (f, cx, cy) => {
+    const r = svg.getBoundingClientRect();
+    const px = cx == null ? 0.5 : (cx - r.left) / r.width, py = cy == null ? 0.5 : (cy - r.top) / r.height;
+    const nw = vb.w * f, nh = vb.h * f;
+    vb = { x: vb.x + (vb.w - nw) * px, y: vb.y + (vb.h - nh) * py, w: nw, h: nh };
+    apply();
+  };
+  svg.addEventListener("wheel", ev => { ev.preventDefault(); zoom(ev.deltaY > 0 ? 1.12 : 1 / 1.12, ev.clientX, ev.clientY); }, { passive: false });
+  let drag = null;
+  svg.addEventListener("pointerdown", ev => { drag = { x: ev.clientX, y: ev.clientY, vb: { ...vb } }; svg.setPointerCapture(ev.pointerId); });
+  svg.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const r = svg.getBoundingClientRect();
+    vb.x = drag.vb.x - (ev.clientX - drag.x) * vb.w / r.width;
+    vb.y = drag.vb.y - (ev.clientY - drag.y) * vb.h / r.height;
+    apply();
+  });
+  svg.addEventListener("pointerup", () => drag = null);
+  svg.addEventListener("dblclick", fit);
+  box.appendChild(svg);
+  const tools = document.createElement("div");
+  tools.className = "cfg-tools";
+  tools.innerHTML = '<button data-a="in">+</button><button data-a="out">−</button><button data-a="fit">Fit</button>';
+  tools.onclick = ev => { const a = ev.target.dataset.a; if (a === "in") zoom(1 / 1.25); else if (a === "out") zoom(1.25); else if (a === "fit") fit(); };
+  box.appendChild(tools);
+  const legend = document.createElement("div");
+  legend.className = "cfg-legend";
+  legend.innerHTML = `${cfg.nblocks} blocks · static size ${cfg.size} · <span style="color:var(--back)">blue = back edge (loop)</span>` + (note ? " · " + note : "");
+  box.appendChild(legend);
+  requestAnimationFrame(fit);
+}
+
+// ---------- demo ----------
+async function loadExamples() {
+  state.examples = await api("/api/examples");
+  const sel = $("#example");
+  sel.innerHTML = state.examples.map((e, i) => `<option value="${i}">${e.name}.mc</option>`).join("") + '<option value="-1">(your own)</option>';
+  sel.onchange = () => { const e = state.examples[+sel.value]; if (e) { $("#source").value = e.source; $("#args").value = e.args.join(" "); run(); } };
+  sel.value = "0";
+  sel.onchange();
+}
+$("#source").addEventListener("input", () => { $("#example").value = "-1"; });
+$("#source").addEventListener("keydown", ev => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); run(); }
+  if (ev.key === "Tab") {
+    ev.preventDefault();
+    const t = ev.target, s = t.selectionStart;
+    t.value = t.value.slice(0, s) + "    " + t.value.slice(t.selectionEnd);
+    t.selectionStart = t.selectionEnd = s + 4;
+  }
+});
+$("#args").addEventListener("keydown", ev => { if (ev.key === "Enter") run(); });
+$$("#vm button").forEach(b => b.onclick = () => {
+  state.vm = b.dataset.vm;
+  $$("#vm button").forEach(x => x.classList.toggle("on", x === b));
+  run();
+});
+$("#run").onclick = run;
+$$("#views button").forEach(b => b.onclick = () => showView(b.dataset.view));
+
+function showError(msg, line) {
+  const el = $("#error");
+  if (!msg) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.textContent = (line ? "Line " + line + ": " : "") + msg;
+}
+
+async function run() {
+  const btn = $("#run");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Compiling';
+  try {
+    const d = await api("/api/compile", { source: $("#source").value, vm: state.vm, args: $("#args").value });
+    if (d.error) { showError(d.error, d.line); return; }
+    showError(null);
+    state.data = d;
+    $("#ablation").innerHTML = "";
+    renderPipeline(d);
+    renderBars(d);
+    showView(state.view);
+  } catch (e) {
+    showError("Could not reach the miniweval server: " + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Compile & run";
+  }
+}
+
+function renderPipeline(d) {
+  const s = d.modes["weval+regs"].stats, lines = $("#source").value.trim().split("\n").length;
+  const steps = [
+    { n: "1 · source", t: "Guest program", v: lines + " lines of MinC", view: null },
+    { n: "2 · compile", t: "Bytecode", v: d.bytecode.length + " instructions", view: "bytecode" },
+    { n: "3 · interpreter", t: (d.vm === "reg" ? "RegVM" : "StackVM") + " in SSA", v: d.interp.cfg.nblocks + " blocks, size " + d.interp.cfg.size, view: "interp" },
+    { n: "4 · weval", t: "Specialise", v: s.contexts + " contexts → " + s.blocks + " blocks", view: "raw" },
+    { n: "5 · clean-up", t: "Residual code", v: d.residual.clean.cfg.nblocks + " blocks, size " + d.residual.clean.cfg.size, view: "clean", key: true },
+    { n: "6 · back end", t: "Python", v: "block-dispatch loop", view: "python" },
+  ];
+  $("#pipeline").innerHTML = steps.map((st, i) =>
+    (i ? '<div class="arrow">→</div>' : "") +
+    `<button class="step${st.key ? " key" : ""}" data-view="${st.view || ""}"><div class="n">${st.n}</div><div class="t">${st.t}</div><div class="v">${st.v}</div></button>`).join("");
+  $$("#pipeline .step").forEach(b => b.onclick = () => { if (b.dataset.view) showView(b.dataset.view); else $("#source").focus(); });
+}
+
+function renderBars(d) {
+  const max = Math.max(...MODES.map(m => d.modes[m.key].count));
+  const base = d.modes.interp.count;
+  $("#bars").innerHTML = MODES.map(m => {
+    const r = d.modes[m.key];
+    const pct = Math.max(0.4, 100 * r.count / max);
+    const sp = base / r.count;
+    return `<div class="bar-row"><div class="bar-name">${m.label}<small>${m.sub}</small></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${m.color}"></div></div>
+      <div class="bar-val"><b>${fmt(r.count)}</b> &nbsp;${m.key === "interp" ? "1.00x" : sp.toFixed(2) + "x faster"}
+      <span class="${r.agrees ? "ok" : "bad"}" title="result ${esc(r.value)}">${r.agrees ? "✓" : "✗"}</span></div></div>`;
+  }).join("");
+  const all = MODES.every(m => d.modes[m.key].agrees);
+  const r = d.modes.direct;
+  $("#agree").innerHTML = (all ? '<span class="ok">✓ all four agree</span>' : '<span class="bad">✗ results differ</span>') +
+    ` · result <b>${esc(r.value)}</b>` + (r.output.length ? ` · printed <b>${esc(r.output.slice(0, 6).join(", "))}${r.output.length > 6 ? ", …" : ""}</b>` : "");
+  const s = d.modes["weval+regs"].stats;
+  const chips = [
+    [s.contexts, "contexts (bytecode positions + root)"],
+    [s.blocks, "specialised (context, block) pairs"],
+    [s.loads_folded, "bytecode loads folded"],
+    [s.branches_folded, "branches folded"],
+    [s.reg_accesses, "register accesses resolved"],
+    [s.raw_size + " → " + d.modes["weval+regs"].size, "residual size raw → clean"],
+    [s.time_ms.toFixed(1) + " ms", "specialisation time"],
+  ];
+  $("#chips").innerHTML = chips.map(c => `<div class="chip"><b>${c[0]}</b><span>${c[1]}</span></div>`).join("");
+}
+
+function showView(v) {
+  state.view = v;
+  $$("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  const d = state.data;
+  if (!d) return;
+  const host = $("#view"), note = $("#view-note");
+  const pre = html => { host.innerHTML = '<pre class="code">' + html + "</pre>"; };
+  if (v === "bytecode") {
+    note.textContent = "The guest program compiled to " + (d.vm === "reg" ? "RegVM (accumulator + registers)" : "StackVM") +
+      " bytecode. Each instruction is two words: opcode and argument. This array is the constant input of the specialiser.";
+    pre(highlightBytecode(d.bytecode.text));
+  } else if (v === "interp") {
+    note.textContent = "The interpreter (written in MinC) after lowering to SSA and clean-up. Every bytecode instruction goes through the fetch/decode block and the switch. Bodies are truncated to 4 instructions; drag to pan, scroll to zoom.";
+    renderCFG(host, d.interp.cfg);
+  } else if (v === "raw") {
+    note.textContent = "Output of the specialiser before clean-up: one block per reachable (context, block) pair. Block names show the interpreter block and the context (= bytecode position).";
+    renderCFG(host, d.residual.raw.cfg, "context = bytecode pc");
+  } else if (v === "clean") {
+    note.textContent = "The residual code after clean-up: no fetch, no decode, no switch, no loads or stores. Guest variables are block parameters, and the guest's loops are real loops (blue back edges).";
+    renderCFG(host, d.residual.clean.cfg);
+  } else if (v === "ir") {
+    note.textContent = "The residual function as text: the interpreter specialised on this bytecode, with virtualised registers.";
+    pre(highlightIR(d.residual.clean.text));
+  } else if (v === "python") {
+    note.textContent = "The same residual function printed as Python by the back end (block-dispatch loop). This is the compiled program.";
+    pre(highlightPy(d.residual.python));
+  } else if (v === "direct") {
+    note.textContent = "Reference: the guest source compiled directly by the MinC front end and the same clean-up passes, as a hand-written compiler would.";
+    pre(highlightIR(d.direct.text));
+  }
+}
+
+$("#ablate").onclick = async () => {
+  const b = $("#ablate");
+  b.disabled = true; b.innerHTML = '<span class="spinner"></span> Running';
+  try {
+    const d = await api("/api/ablation", { source: $("#source").value, vm: state.vm, args: $("#args").value });
+    if (d.error) { showError(d.error, d.line); return; }
+    const names = { interp: "interpreter (reference)", full: "full context: update_context(pc)", "one-backedge": "JZ shares the common back edge",
+      none: "no update_context at all", coarse: "coarse context: update_context(pc / 8)" };
+    const base = d.rows[0].count;
+    $("#ablation").innerHTML = '<div class="tscroll" style="margin-top:10px"><table class="t"><tr><th>Annotation</th><th>Executed</th><th>vs interp</th><th>Correct</th></tr>' +
+      d.rows.map(r => `<tr><td>${names[r.variant] || r.variant}</td><td>${fmt(r.count)}</td><td>${(base / r.count).toFixed(2)}x</td><td class="${r.correct ? "ok" : "bad"}">${r.correct ? "✓" : "✗"}</td></tr>`).join("") +
+      "</table></div>";
+  } finally { b.disabled = false; b.textContent = "Run context ablation"; }
+};
+
+// ---------- benchmarks ----------
+$("#bench-refresh").onclick = () => loadBench(true);
+$$("#bench-vm button").forEach(b => b.onclick = () => {
+  state.benchVm = b.dataset.vm;
+  $$("#bench-vm button").forEach(x => x.classList.toggle("on", x === b));
+  if (state.bench) renderChart(state.bench);
+});
+
+async function loadBench(refresh) {
+  if (state.bench && !refresh) return;
+  $("#bench-src").innerHTML = '<span class="spinner"></span> ' + (refresh ? "Running the quick benchmark (about 15 s)…" : "Loading benchmark results…");
+  const d = await api("/api/bench" + (refresh ? "?refresh=1" : ""));
+  state.bench = d;
+  $("#bench-src").textContent = "Source: " + d.source + (d.quick ? " (quick inputs)" : " (full inputs)") +
+    (d.seconds ? " · measured in " + d.seconds.toFixed(1) + " s" : "") + " · regenerate with: python -m miniweval bench --json results.json";
+  renderBench(d);
+}
+
+function tableHTML(head, rows) {
+  return '<table class="t"><tr>' + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>";
+}
+
+function renderBench(d) {
+  const S = d.summary, vmName = { reg: "RegVM", stack: "StackVM" };
+  const f = d.fuzz;
+  $("#kpis").innerHTML = [
+    [S.reg.geomean_weval.toFixed(2) + "x", "RegVM: specialisation alone (geomean)"],
+    [S.reg.geomean_regs.toFixed(1) + "x", "RegVM: + virtualised registers"],
+    [S.stack.geomean_regs.toFixed(1) + "x", "StackVM: + virtualised registers"],
+    ["+" + ((S.reg.geomean_vs_direct - 1) * 100).toFixed(1) + "%", "weval+regs vs direct compiler (geomean)"],
+    [S.reg.time_geomean.toFixed(1) + "x", "RegVM wall-clock speed-up"],
+    [fmt(f.comparisons) + " / " + f.mismatch_count, "random comparisons / mismatches"],
+  ].map(k => `<div class="panel kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join("");
+  $("#t-counts").innerHTML = tableHTML(["Program", "VM", "bc", "interp", "weval", "weval+regs", "direct", "weval ×", "weval+regs ×"],
+    d.counts.map(r => [r.program, vmName[r.vm], r.bytecode, fmt(r.counts.interp), fmt(r.counts.weval), fmt(r.counts["weval+regs"]),
+      fmt(r.counts.direct), r.speedup_weval.toFixed(2) + "x", r.speedup_regs.toFixed(2) + "x"]));
+  $("#t-spec").innerHTML = tableHTML(["Program", "Contexts", "Specialised blocks", "Loads folded", "Branches folded", "Register accesses", "Residual raw / clean", "Time (ms)"],
+    d.counts.filter(r => r.vm === "reg").map(r => { const s = r.spec["weval+regs"]; return [r.program, s.contexts, s.blocks, s.loads_folded, s.branches_folded, s.reg_accesses, s.raw_size + " / " + s.clean_size, s.time_ms.toFixed(1)]; }));
+  $("#t-time").innerHTML = tableHTML(["Program", "VM", "interp (s)", "weval+regs (s)", "direct (s)", "speed-up"],
+    d.time.map(r => [r.program, vmName[r.vm], r.seconds.interp.toFixed(4), r.seconds["weval+regs"].toFixed(4), r.seconds.direct.toFixed(4), r.speedup.toFixed(1) + "x"]));
+  $("#t-ablation").innerHTML = tableHTML(["Program", "interp", "full context", "one back edge for JZ", "no context", "pc / 8", "all correct"],
+    d.ablation.map(r => [r.program, fmt(r.counts.interp), fmt(r.counts.full), fmt(r.counts["one-backedge"]), fmt(r.counts.none), fmt(r.counts.coarse),
+      Object.values(r.correct).every(Boolean) ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>']));
+  const t = f.totals;
+  $("#t-fuzz").innerHTML = tableHTML(["Measure", "Result"], [
+    ["Random programs / inputs (seed " + f.seed + ")", f.programs + " / " + f.inputs],
+    ["Comparisons against the direct compiler (2 machines × 3 modes)", fmt(f.comparisons)],
+    ["Mismatches in return value or printed output", f.mismatch_count === 0 ? '<span class="ok">0</span>' : '<span class="bad">' + f.mismatch_count + "</span>"],
+    ["Total executed, RegVM: interp / weval / weval+regs / direct", [t["reg interp"], t["reg weval"], t["reg weval+regs"], f.total_direct].map(fmt).join(" / ")],
+    ["Total executed, StackVM: interp / weval / weval+regs / direct", [t["stack interp"], t["stack weval"], t["stack weval+regs"], f.total_direct].map(fmt).join(" / ")],
+  ]);
+  $("#bench-legend").innerHTML = MODES.map(m => `<span><i style="background:${m.color}"></i>${m.label}</span>`).join("");
+  renderChart(d);
+}
+
+function renderChart(d) {
+  const rows = d.counts.filter(r => r.vm === state.benchVm);
+  const host = $("#bench-chart");
+  const W = Math.max(640, host.clientWidth - 16), H = 300, L = 64, B = 34, T = 10;
+  const vals = rows.flatMap(r => MODES.map(m => r.counts[m.key]));
+  const lo = Math.pow(10, Math.floor(Math.log10(Math.min(...vals)))), hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...vals))));
+  const yOf = v => T + (H - T - B) * (1 - (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)));
+  const gw = (W - L - 10) / rows.length, bw = Math.min(26, (gw - 18) / 4);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Instruction counts per benchmark"><g class="grid">`;
+  for (let p = lo; p <= hi; p *= 10) s += `<line x1="${L}" x2="${W - 10}" y1="${yOf(p)}" y2="${yOf(p)}"/><text x="${L - 6}" y="${yOf(p) + 4}" text-anchor="end">${p >= 1e6 ? p / 1e6 + "M" : p >= 1e3 ? p / 1e3 + "k" : p}</text>`;
+  s += "</g>";
+  rows.forEach((r, i) => {
+    const x0 = L + i * gw + (gw - bw * 4 - 6) / 2;
+    MODES.forEach((m, k) => {
+      const v = r.counts[m.key], y = yOf(v);
+      s += `<rect x="${x0 + k * (bw + 2)}" y="${y}" width="${bw}" height="${H - B - y}" rx="2" fill="${m.color}"><title>${r.program} ${m.label}: ${fmt(v)}</title></rect>`;
+    });
+    s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 16}" text-anchor="middle" style="fill:var(--ink)">${r.program}</text>`;
+    s += `<text x="${L + i * gw + gw / 2}" y="${H - B + 29}" text-anchor="middle">${r.speedup_regs.toFixed(1)}x</text>`;
+  });
+  host.innerHTML = s + "</svg>";
+}
+window.addEventListener("resize", () => { if (state.bench && !$("#tab-bench").classList.contains("hidden")) renderChart(state.bench); });
+
+loadExamples();
+</script>
+</body>
+</html>

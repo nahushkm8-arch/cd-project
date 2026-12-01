@@ -1,0 +1,106 @@
+Dynamic instruction counts
+  sum      RegVM   interp    1,880,085  weval    280,013  weval+regs   100,005  direct   100,005
+  sum      StackVM interp    4,380,194  weval    600,027  weval+regs   100,005  direct   100,005
+  fib      RegVM   interp    2,980,113  weval    420,015  weval+regs   120,005  direct   120,005
+  fib      StackVM interp    6,400,256  weval    860,033  weval+regs   120,005  direct   120,005
+  gcd      RegVM   interp      210,018  weval     29,490  weval+regs     6,578  direct     6,578
+  gcd      StackVM interp      444,170  weval     58,984  weval+regs     6,578  direct     6,578
+  primes   RegVM   interp    3,189,024  weval    478,602  weval+regs   179,642  direct   179,212
+  primes   StackVM interp    7,446,010  weval  1,035,474  weval+regs   179,642  direct   179,212
+  collatz  RegVM   interp   11,396,190  weval  1,526,217  weval+regs   501,994  direct   501,994
+  collatz  StackVM interp   20,567,036  weval  2,692,601  weval+regs   501,994  direct   501,994
+  poly     RegVM   interp    4,002,633  weval    571,123  weval+regs   223,874  direct   183,874
+  poly     StackVM interp    8,506,030  weval  1,199,283  weval+regs   223,874  direct   183,874
+
+Wall-clock time (Python back end, best of 3)
+  sum      RegVM   interp   0.0934s  weval+regs   0.0034s  (27.7x)
+  sum      StackVM interp   0.2229s  weval+regs   0.0036s  (61.4x)
+  fib      RegVM   interp   0.1437s  weval+regs   0.0044s  (32.6x)
+  fib      StackVM interp   0.3308s  weval+regs   0.0046s  (71.5x)
+  gcd      RegVM   interp   0.0107s  weval+regs   0.0003s  (42.8x)
+  gcd      StackVM interp   0.0231s  weval+regs   0.0002s  (92.7x)
+  primes   RegVM   interp   0.1689s  weval+regs   0.0083s  (20.4x)
+  primes   StackVM interp   0.4123s  weval+regs   0.0080s  (51.5x)
+  collatz  RegVM   interp   0.5676s  weval+regs   0.0216s  (26.3x)
+  collatz  StackVM interp   1.0826s  weval+regs   0.0211s  (51.3x)
+  poly     RegVM   interp   0.2021s  weval+regs   0.0089s  (22.7x)
+  poly     StackVM interp   0.4180s  weval+regs   0.0090s  (46.3x)
+
+Context ablation (RegVM, registers in memory)
+  sum      interp  1,880,085  full    280,013  one-backedge  1,900,039  none  1,880,084  coarse  1,880,081  correct: True
+  fib      interp  2,980,113  full    420,015  one-backedge  3,000,041  none  2,980,112  coarse  2,980,109  correct: True
+  gcd      interp    210,018  full     29,490  one-backedge    212,124  none    209,717  coarse    209,714  correct: True
+  primes   interp  3,189,024  full    478,602  one-backedge  3,241,560  none  3,165,502  coarse  3,165,499  correct: True
+  collatz  interp 11,396,190  full  1,526,217  one-backedge 11,517,215  none 11,375,536  coarse 11,375,533  correct: True
+  poly     interp  4,002,633  full    571,123  one-backedge  4,022,735  none  3,994,116  coarse  3,994,113  correct: True
+
+Random programs (120)
+  1440 comparisons, 0 mismatches
+
+Table A: Dynamic instruction counts (bc = bytecode instructions; speed-ups relative to interp)
+Program       VM  bc      interp      weval  weval+regs   direct  weval  weval+regs
+-------  -------  --  ----------  ---------  ----------  -------  -----  ----------
+sum        RegVM  22   1,880,085    280,013     100,005  100,005  6.71x      18.80x
+sum      StackVM  23   4,380,194    600,027     100,005  100,005  7.30x      43.80x
+fib        RegVM  33   2,980,113    420,015     120,005  120,005  7.10x      24.83x
+fib      StackVM  33   6,400,256    860,033     120,005  120,005  7.44x      53.33x
+gcd        RegVM  45     210,018     29,490       6,578    6,578  7.12x      31.93x
+gcd      StackVM  46     444,170     58,984       6,578    6,578  7.53x      67.52x
+primes     RegVM  53   3,189,024    478,602     179,642  179,212  6.66x      17.75x
+primes   StackVM  53   7,446,010  1,035,474     179,642  179,212  7.19x      41.45x
+collatz    RegVM  54  11,396,190  1,526,217     501,994  501,994  7.47x      22.70x
+collatz  StackVM  49  20,567,036  2,692,601     501,994  501,994  7.64x      40.97x
+poly       RegVM  86   4,002,633    571,123     223,874  183,874  7.01x      17.88x
+poly     StackVM  82   8,506,030  1,199,283     223,874  183,874  7.09x      37.99x
+RegVM: geomean 7.01x (weval), 21.80x (weval+regs, range 17.75x to 31.93x); weval+regs vs direct: +3.4% geomean, equal for 4 of 6 programs
+StackVM: geomean 7.36x (weval), 46.55x (weval+regs, range 37.99x to 67.52x); weval+regs vs direct: +3.4% geomean, equal for 4 of 6 programs
+
+Table B: Work done by the specialiser (weval+regs, RegVM)
+Program  Contexts  Spec. blocks  Loads folded  Branches folded  Reg. accesses  Residual raw / clean  Time (ms)
+-------  --------  ------------  ------------  ---------------  -------------  --------------------  ---------
+sum            21            82            40               40             15                87 / 8        2.9
+fib            32           126            62               62             23               132 / 9        4.8
+gcd            44           176            86               86             32              184 / 11        7.3
+primes         52           212           102              102             33              225 / 20        8.1
+collatz        53           214           104              104             35              227 / 18        8.0
+poly           85           342           168              168             56              369 / 33       19.2
+
+Table C: Wall-clock time in seconds (Python back end, best of 3)
+Program       VM  interp  weval+regs  direct  speed-up
+-------  -------  ------  ----------  ------  --------
+sum        RegVM  0.0934      0.0034  0.0040     27.7x
+sum      StackVM  0.2229      0.0036  0.0036     61.4x
+fib        RegVM  0.1437      0.0044  0.0045     32.6x
+fib      StackVM  0.3308      0.0046  0.0047     71.5x
+gcd        RegVM  0.0107      0.0003  0.0003     42.8x
+gcd      StackVM  0.0231      0.0002  0.0003     92.7x
+primes     RegVM  0.1689      0.0083  0.0079     20.4x
+primes   StackVM  0.4123      0.0080  0.0082     51.5x
+collatz    RegVM  0.5676      0.0216  0.0213     26.3x
+collatz  StackVM  1.0826      0.0211  0.0212     51.3x
+poly       RegVM  0.2021      0.0089  0.0069     22.7x
+poly     StackVM  0.4180      0.0090  0.0070     46.3x
+RegVM: geomean 27.9x (range 20.4x to 42.8x)
+StackVM: geomean 60.7x (range 46.3x to 92.7x)
+
+Table D: Context ablation on RegVM (registers in memory; executed instructions)
+Program      interp  full context  one back edge for JZ  no context      pc / 8  all correct
+-------  ----------  ------------  --------------------  ----------  ----------  -----------
+sum       1,880,085       280,013             1,900,039   1,880,084   1,880,081          yes
+fib       2,980,113       420,015             3,000,041   2,980,112   2,980,109          yes
+gcd         210,018        29,490               212,124     209,717     209,714          yes
+primes    3,189,024       478,602             3,241,560   3,165,502   3,165,499          yes
+collatz  11,396,190     1,526,217            11,517,215  11,375,536  11,375,533          yes
+poly      4,002,633       571,123             4,022,735   3,994,116   3,994,113          yes
+
+Table E: Differential test on random programs (seed 2026)
+Measure                                                                                       Result
+-------------------------------------------------------------  -------------------------------------
+Random programs / inputs                                                                   120 / 240
+Comparisons against the direct compiler                                                        1,440
+Mismatches in return value or printed output                                                       0
+Total executed, RegVM: interp / weval / weval+regs / direct      797,456 / 105,112 / 29,791 / 24,147
+Total executed, StackVM: interp / weval / weval+regs / direct  1,558,937 / 218,583 / 29,791 / 24,147
+
+(total 62.1 s)
+saved docs/results.json
